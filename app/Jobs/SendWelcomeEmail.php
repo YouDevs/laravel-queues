@@ -6,14 +6,16 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use DateTime;
+use Exception;
 
 class SendWelcomeEmail implements ShouldQueue
 {
     use Queueable;
 
-    public $timeout = 2;
-    public $tries = 10;
+    public $timeout = 3;
+    public $tries = 5;
     // public $backoff = 5;
 
     /**
@@ -30,8 +32,14 @@ class SendWelcomeEmail implements ShouldQueue
     public function handle(): void
     {
         try {
-            Http::timeout($this->timeout)
-                ->get('https://tools-httpstatus.pickup-services.com/200?sleep=3000');
+            $response = Http::timeout($this->timeout)
+                ->get('https://tools-httpstatus.pickup-services.com/429?sleep=1000');
+
+            if ($response->status() === 429) {
+                info('API respondió 429 (rate limit). Release en 10 segundos...');
+                $this->release(10);
+                return;
+            }
 
         } catch (ConnetionException $e) {
             info("Job falló por timeout como se esperaba: ". $e->geMessage());
@@ -43,10 +51,9 @@ class SendWelcomeEmail implements ShouldQueue
         return [1, 5, 10];
     }
 
-    // public function retryUntil(): DateTime
-    // {
-    //     info("Reintentando....");
-    //     return now()->addMinute();
-    // }
+    public function failed(Exception $exception): void
+    {
+        Log::error('SendWelcomeEmail falló definitivamente: '. $exception->getMessage());
+    }
 
 }
