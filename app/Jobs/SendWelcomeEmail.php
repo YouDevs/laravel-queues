@@ -9,13 +9,14 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use DateTime;
 use Exception;
+use Illuminate\Queue\Middleware\ThrottlesExceptions;
 
 class SendWelcomeEmail implements ShouldQueue
 {
     use Queueable;
 
     public $timeout = 3;
-    public $tries = 5;
+    // public $tries = 5;
     // public $backoff = 5;
 
     /**
@@ -26,34 +27,51 @@ class SendWelcomeEmail implements ShouldQueue
         //
     }
 
+    public function middleware(): array
+    {
+        return [
+            new ThrottlesExceptions(
+                5, // excepciones seguidas...
+                20 // enfriamiento 20s
+            )
+        ];
+    }
+
     /**
      * Execute the job.
      */
     public function handle(): void
     {
-        try {
-            $response = Http::timeout($this->timeout)
-                ->get('https://tools-httpstatus.pickup-services.com/429?sleep=1000');
 
-            if ($response->status() === 429) {
-                info('API respondió 429 (rate limit). Release en 10 segundos...');
-                $this->release(10);
-                return;
-            }
+        info(
+            'Job ID: ' . optional($this->job)->getJobId()
+            . ' | Intento #: ' . $this->job->attempts()
+        );
+
+        try {
+            Http::timeout($this->timeout)
+                ->get('https://tools-httpstatus.pickup-services.com/500?sleep=1000')
+                ->throw();
 
         } catch (ConnetionException $e) {
-            info("Job falló por timeout como se esperaba: ". $e->geMessage());
+            info('❌ Excepción del proveedor: ' . $e->getMessage());
+            throw $e;
         }
     }
 
-    public function backoff(): array
+    public function retryUntil(): DateTime
     {
-        return [1, 5, 10];
+        return now()->addMinutes(2);
     }
+
+    // public function backoff(): array
+    // {
+    //     return [1, 5, 10];
+    // }
 
     public function failed(Exception $exception): void
     {
-        Log::error('SendWelcomeEmail falló definitivamente: '. $exception->getMessage());
+        Log::error('❌ FAILED definitivo: ' . $exception->getMessage());
     }
 
 }
