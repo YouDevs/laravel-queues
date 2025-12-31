@@ -13,7 +13,7 @@ Route::get('/', function () {
     ];
 
     Bus::batch($batch)
-        ->allowFailures() // Ahora si falla cualquiera de los jobs en el batch, el batch continuará ejecutando el resto de jobs sin cancelar.
+        ->allowFailures()
         ->dispatch();
 
 

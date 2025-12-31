@@ -23,10 +23,10 @@ class SyncToAmazon implements ShouldQueue
      */
     public function handle(): void
     {
-        info("Sincronizando con Amazon");
-
         if($this->batch()->cancelled()) {
             return;
         }
+
+        info("Sincronizando con Amazon");
     }
 }

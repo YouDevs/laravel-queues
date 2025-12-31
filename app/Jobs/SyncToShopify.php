@@ -24,5 +24,6 @@ class SyncToShopify implements ShouldQueue
     public function handle(): void
     {
         info("Sincronizando con Shopify");
+        throw new Exception("Failed");
     }
 }
