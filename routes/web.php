@@ -1,14 +1,20 @@
 <?php
 
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Bus;
 
 Route::get('/', function () {
 
-    // \App\Jobs\FinalizeOrder::dispatch()->onQueue('orders');
+    $batch = [
+        new \App\Jobs\SyncToAmazon(),
+        new \App\Jobs\SyncToShopify(),
+        new \App\Jobs\SyncToMercadoLibre(),
+        new \App\Jobs\SyncToInternalCatalog(),
+    ];
 
-    // foreach(range(1, 100) as $i){
-        \App\Jobs\SendWelcomeEmail::dispatch();
-    // }
+    Bus::batch($batch)
+        ->allowFailures() // Ahora si falla cualquiera de los jobs en el batch, el batch continuará ejecutando el resto de jobs sin cancelar.
+        ->dispatch();
 
 
     return view('welcome');
